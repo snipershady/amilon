@@ -24,6 +24,7 @@ namespace Amilon\Tests\Unit\Dto\Request;
 
 use Amilon\Dto\Request\CreateOrderRequestDto;
 use Amilon\Dto\Request\OrderLineDto;
+use Amilon\Dto\Response\DenominationDto;
 use Amilon\Exception\InvalidOrderRequestException;
 use Amilon\Tests\AbstractTestCase;
 
@@ -83,5 +84,44 @@ final class CreateOrderRequestDtoTest extends AbstractTestCase
         $this->expectException(InvalidOrderRequestException::class);
 
         CreateOrderRequestDto::singleLine('ext-1', '', 1);
+    }
+
+    public function testSingleLineWithValidatedPriceAcceptsAPriceTheDenominationAllows(): void
+    {
+        $denomination = new DenominationDto(
+            code: 'R-1',
+            activationDate: null,
+            imageUrl: '',
+            rangeMin: 5.0,
+            rangeMax: 500.0,
+            step: 5.0,
+            discountValue: null,
+            prices: [],
+        );
+
+        $request = CreateOrderRequestDto::singleLineWithValidatedPrice('ext-1', 'R-1', 2, 25.0, $denomination);
+
+        $this->assertSame('R-1', $request->lines[0]->retailerId);
+        $this->assertNotNull($request->lines[0]->price);
+        $this->assertEqualsWithDelta(25.0, $request->lines[0]->price, PHP_FLOAT_EPSILON);
+    }
+
+    public function testSingleLineWithValidatedPriceRejectsAPriceTheDenominationRejects(): void
+    {
+        $denomination = new DenominationDto(
+            code: 'R-1',
+            activationDate: null,
+            imageUrl: '',
+            rangeMin: 5.0,
+            rangeMax: 500.0,
+            step: 5.0,
+            discountValue: null,
+            prices: [],
+        );
+
+        $this->expectException(InvalidOrderRequestException::class);
+        $this->expectExceptionMessage('step');
+
+        CreateOrderRequestDto::singleLineWithValidatedPrice('ext-1', 'R-1', 2, 27.0, $denomination);
     }
 }

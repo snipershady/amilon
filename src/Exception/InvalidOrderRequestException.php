@@ -25,8 +25,10 @@ namespace Amilon\Exception;
 /**
  * Thrown when the caller hands {@see \Amilon\Dto\Request\CreateOrderRequestDto}
  * data that cannot describe a valid order — a blank external id, no order lines,
- * a blank retailer id, a quantity below one, a non-positive price, (for the V2
- * wire shape) a line with no price at all, or a postponed order whose code
+ * a blank retailer id, a quantity below one, a non-positive price, a price that
+ * does not match the denomination it is ordered against (for the caller that
+ * opts into {@see \Amilon\Dto\Request\OrderLineDto::withValidatedPrice()}), (for
+ * the V2 wire shape) a line with no price at all, or a postponed order whose code
  * validity start date is in the past or more than a month out.
  *
  * Like {@see InvalidConfigurationException} this is a caller mistake caught
@@ -68,6 +70,19 @@ final class InvalidOrderRequestException extends \InvalidArgumentException imple
             'The order line for retailer "%s" needs a price greater than 0, got %s.',
             $retailerId,
             $price,
+        ));
+    }
+
+    /**
+     * @param non-empty-string $reason {@see \Amilon\Dto\Response\DenominationDto::rejectionReasonFor()}'s explanation
+     */
+    public static function priceNotOrderable(string $retailerId, float $price, string $reason): self
+    {
+        return new self(sprintf(
+            'The order line for retailer "%s" cannot be placed at price %s: %s.',
+            $retailerId,
+            $price,
+            $reason,
         ));
     }
 

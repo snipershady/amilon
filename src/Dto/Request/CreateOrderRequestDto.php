@@ -22,6 +22,7 @@ declare(strict_types=1);
 
 namespace Amilon\Dto\Request;
 
+use Amilon\Dto\Response\DenominationDto;
 use Amilon\Exception\InvalidOrderRequestException;
 
 /**
@@ -33,9 +34,9 @@ use Amilon\Exception\InvalidOrderRequestException;
  * `externalOrderId` is the caller's identifier for the order; Amilon echoes it
  * back on the confirmation and on {@see \Amilon\Service\AmilonClient::getOrderInfo()}.
  *
- * Build it through {@see self::fromLines()}, {@see self::singleLine()} or
- * {@see self::singleLineWithPrice()} so a blank id or an empty line set is
- * rejected before any HTTP call.
+ * Build it through {@see self::fromLines()}, {@see self::singleLine()},
+ * {@see self::singleLineWithPrice()} or {@see self::singleLineWithValidatedPrice()}
+ * so a blank id or an empty line set is rejected before any HTTP call.
  *
  * @author Stefano Perrini <perrini.stefano@gmail.com> aka La Matrigna
  */
@@ -89,5 +90,23 @@ final readonly class CreateOrderRequestDto
     public static function singleLineWithPrice(string $externalOrderId, string $retailerId, int $quantity, float $price): self
     {
         return self::fromLines($externalOrderId, [OrderLineDto::withPrice($retailerId, $quantity, $price)]);
+    }
+
+    /**
+     * As {@see self::singleLineWithPrice()}, plus a check of $price against
+     * $denomination — see {@see OrderLineDto::withValidatedPrice()}.
+     *
+     * @throws InvalidOrderRequestException when any value is invalid or $denomination rejects the price
+     */
+    public static function singleLineWithValidatedPrice(
+        string $externalOrderId,
+        string $retailerId,
+        int $quantity,
+        float $price,
+        DenominationDto $denominationDto,
+    ): self {
+        return self::fromLines($externalOrderId, [
+            OrderLineDto::withValidatedPrice($retailerId, $quantity, $price, $denominationDto),
+        ]);
     }
 }

@@ -40,7 +40,8 @@ namespace Amilon\Dto\Response;
  *    `range*`/`step` are `null` and `prices` holds one or more explicit entries.
  *
  * A flat, version-shared projection of an entry in the `Denominations` array.
- * Behaviour beyond those pure predicates is absent;
+ * Behaviour beyond those pure predicates — plus {@see self::rejectionReasonFor()},
+ * itself a pure function of the same three shapes — is absent;
  * {@see \Amilon\Api\V2\Catalog\DenominationMapper} produces it from the raw API
  * row (dates through {@see \Amilon\Support\DateParser}, so an absent or
  * unparseable `ActivationDate` is `null`).
@@ -49,6 +50,13 @@ namespace Amilon\Dto\Response;
  */
 final readonly class DenominationDto
 {
+    /**
+     * Float tolerance for price/range/step comparisons — API amounts carry at
+     * most a few decimal places, so this absorbs float representation drift
+     * without letting a genuinely off-step or out-of-range price through.
+     */
+    private const float PRICE_TOLERANCE = 0.0001;
+
     /**
      * The `image*` fields are the denomination-specific artwork sizes the
      * `denominations/complete` endpoint adds; they are empty strings for the
@@ -99,5 +107,93 @@ final readonly class DenominationDto
     public function hasContractPriceOverride(): bool
     {
         return !$this->isVariable() && count($this->prices) > 1;
+    }
+
+    /**
+     * Why $price cannot be ordered against this denomination, or `null` when it
+     * can. Applies the rule matching the shape the migration guide describes:
+     *
+     *  - {@see self::isFixed()} / {@see self::hasContractPriceOverride()} — $price
+     *    must equal (within {@see self::PRICE_TOLERANCE}) one of {@see self::$prices}.
+     *  - {@see self::isVariable()} — $price must fall within
+     *    [{@see self::$rangeMin}, {@see self::$rangeMax}] and be reachable from
+     *    `rangeMin` in whole multiples of {@see self::$step}.
+     *
+     * @return non-empty-string|null
+     */
+    public function rejectionReasonFor(float $price): ?string
+    {
+        return $this->isVariable()
+            ? $this->rejectionReasonForVariableRange($price)
+            : $this->rejectionReasonForListedPrice($price);
+    }
+
+    /**
+     * @return non-empty-string|null
+     */
+    private function rejectionReasonForListedPrice(float $price): ?string
+    {
+        foreach ($this->prices as $priceEntry) {
+            if (abs($priceEntry->price - $price) < self::PRICE_TOLERANCE) {
+                return null;
+            }
+        }
+
+        return sprintf(
+            'price %s is not orderable for denomination "%s": allowed price(s) are %s',
+            self::formatPrice($price),
+            $this->code,
+            implode(', ', array_map(
+                static fn (DenominationPriceDto $denominationPriceDto): string => self::formatPrice($denominationPriceDto->price),
+                $this->prices,
+            )),
+        );
+    }
+
+    /**
+     * @return non-empty-string|null
+     */
+    private function rejectionReasonForVariableRange(float $price): ?string
+    {
+        $rangeMin = $this->rangeMin;
+        $rangeMax = $this->rangeMax;
+        $step = $this->step;
+
+        if (in_array(needle: null, haystack: [$rangeMin, $rangeMax, $step], strict: true)) {
+            return null;
+        }
+
+        if ($price < $rangeMin - self::PRICE_TOLERANCE || $price > $rangeMax + self::PRICE_TOLERANCE) {
+            return sprintf(
+                'price %s is out of range for denomination "%s": must be between %s and %s',
+                self::formatPrice($price),
+                $this->code,
+                self::formatPrice($rangeMin),
+                self::formatPrice($rangeMax),
+            );
+        }
+
+        if ($step <= self::PRICE_TOLERANCE) {
+            return null;
+        }
+
+        $steps = ($price - $rangeMin) / $step;
+
+        if (abs($steps - round($steps)) > self::PRICE_TOLERANCE) {
+            return sprintf(
+                'price %s does not align with the step of %s for denomination "%s" (starting at %s)',
+                self::formatPrice($price),
+                self::formatPrice($step),
+                $this->code,
+                self::formatPrice($rangeMin),
+            );
+        }
+
+        return null;
+    }
+
+    private static function formatPrice(float $price): string
+    {
+        return rtrim(rtrim(number_format($price, 4, '.', ''), '0'), '.');
     }
 }

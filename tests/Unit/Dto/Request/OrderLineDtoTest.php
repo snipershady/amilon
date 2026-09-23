@@ -23,6 +23,7 @@ declare(strict_types=1);
 namespace Amilon\Tests\Unit\Dto\Request;
 
 use Amilon\Dto\Request\OrderLineDto;
+use Amilon\Dto\Response\DenominationDto;
 use Amilon\Exception\AmilonExceptionInterface;
 use Amilon\Exception\InvalidOrderRequestException;
 use Amilon\Tests\AbstractTestCase;
@@ -80,5 +81,52 @@ final class OrderLineDtoTest extends AbstractTestCase
         $this->expectException(AmilonExceptionInterface::class);
 
         OrderLineDto::of('R-1', -2);
+    }
+
+    public function testWithValidatedPriceAcceptsAPriceTheDenominationAllows(): void
+    {
+        $line = OrderLineDto::withValidatedPrice('R-1', 2, 25.0, $this->variableDenomination());
+
+        $this->assertSame('R-1', $line->retailerId);
+        $this->assertNotNull($line->price);
+        $this->assertEqualsWithDelta(25.0, $line->price, PHP_FLOAT_EPSILON);
+    }
+
+    public function testWithValidatedPriceRejectsAPriceOffTheDenominationsStep(): void
+    {
+        $this->expectException(InvalidOrderRequestException::class);
+        $this->expectExceptionMessage('step');
+
+        OrderLineDto::withValidatedPrice('R-1', 2, 27.0, $this->variableDenomination());
+    }
+
+    public function testWithValidatedPriceRejectsAPriceOutsideTheDenominationsRange(): void
+    {
+        $this->expectException(InvalidOrderRequestException::class);
+        $this->expectExceptionMessage('out of range');
+
+        OrderLineDto::withValidatedPrice('R-1', 2, 1000.0, $this->variableDenomination());
+    }
+
+    public function testWithValidatedPriceStillEnforcesTheNonPositivePriceCheck(): void
+    {
+        $this->expectException(InvalidOrderRequestException::class);
+        $this->expectExceptionMessage('price greater than 0');
+
+        OrderLineDto::withValidatedPrice('R-1', 1, 0.0, $this->variableDenomination());
+    }
+
+    private function variableDenomination(): DenominationDto
+    {
+        return new DenominationDto(
+            code: 'R-1',
+            activationDate: null,
+            imageUrl: '',
+            rangeMin: 5.0,
+            rangeMax: 500.0,
+            step: 5.0,
+            discountValue: null,
+            prices: [],
+        );
     }
 }
