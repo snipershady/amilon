@@ -3,15 +3,12 @@
 declare(strict_types=1);
 
 use Rector\CodeQuality\Rector\Attribute\ExplicitAttributeNamedArgsRector;
-use Rector\CodingStyle\Rector\Stmt\NewlineAfterStatementRector;
+use Rector\CodingStyle\Rector\ClassLike\NewlineBetweenClassLikeStmtsRector;
 use Rector\Config\RectorConfig;
-use Rector\Naming\Rector\Assign\RenameVariableToMatchMethodCallReturnTypeRector;
-use Rector\Naming\Rector\Class_\RenamePropertyToMatchTypeRector;
-use Rector\Naming\Rector\ClassMethod\RenameVariableToMatchNewTypeRector;
-use Rector\Set\ValueObject\LevelSetList;
-use Rector\TypeDeclaration\Rector\ClassMethod\StringReturnTypeFromStrictScalarReturnsRector;
-use Rector\TypeDeclaration\Rector\Property\TypedPropertyFromAssignsRector;
-use Rector\TypeDeclaration\Rector\Property\TypedPropertyFromStrictSetUpRector;
+use Rector\DeadCode\Rector\ClassMethod\RemoveUselessParamTagRector;
+use Rector\DeadCode\Rector\ClassMethod\RemoveUselessReturnTagRector;
+use Rector\DeadCode\Rector\Foreach_\RemoveUnusedForeachKeyRector;
+use Rector\Php84\Rector\MethodCall\NewMethodCallWithoutParenthesesRector;
 
 return RectorConfig::configure()
                 ->withPaths([
@@ -19,23 +16,16 @@ return RectorConfig::configure()
                     __DIR__ . '/tests',
                 ])
                 ->withSkip([
-                    NewlineAfterStatementRector::class,
-                    // PHPUnit attributes (#[Group], #[DataProvider], …) are
-                    // @no-named-arguments; forcing named args on them makes
-                    // PHPStan (argument.named) fail. Keep attribute args positional.
-                    ExplicitAttributeNamedArgsRector::class,
-                    RenamePropertyToMatchTypeRector::class,
-                    RenameVariableToMatchMethodCallReturnTypeRector::class,
-                    RenameVariableToMatchNewTypeRector::class,
-                    TypedPropertyFromAssignsRector::class,
-                    TypedPropertyFromStrictSetUpRector::class,
-                    StringReturnTypeFromStrictScalarReturnsRector::class,
+                    // InlineClassRoutePrefixRector::class,
+                    NewMethodCallWithoutParenthesesRector::class,
+                    RemoveUnusedForeachKeyRector::class,
+                    RemoveUselessParamTagRector::class,
+                    RemoveUselessReturnTagRector::class,
+                    NewlineBetweenClassLikeStmtsRector::class,
+                    // gli attributi di PHPUnit sono @no-named-arguments: PHPStan rifiuta gli argomenti nominati
+                    ExplicitAttributeNamedArgsRector::class => [__DIR__ . '/tests'],
                 ])
                 ->withCache(__DIR__ . '/.rector.cache')
-                ->withImportNames(
-                    importShortClasses: false,
-                    removeUnusedImports: true,
-                )
                 ->withPreparedSets(
                     deadCode: true,
                     codeQuality: true,
@@ -43,19 +33,18 @@ return RectorConfig::configure()
                     typeDeclarations: true,
                     typeDeclarationDocblocks: true,
                     privatization: true,
-                    naming: true,
+                    // naming: true,
                     namedArgs: true,
-                    instanceOf: true,
-                    earlyReturn: true,
                     phpunitCodeQuality: true,
                     phpunitNarrowAsserts: true,
                     phpunitMockToStub: true,
+                    doctrineCodeQuality: true,
+                    symfonyCodeQuality: true,
+                    symfonyConfigs: true,
+                    rectorPreset: true,
                 )
+                ->withImportNames(importShortClasses: false, removeUnusedImports: true)
                 ->withAttributesSets(phpunit: true)
                 ->withComposerBased(phpunit: true)
-                ->withSets(
-                    [
-                        LevelSetList::UP_TO_PHP_83,
-                    ]
-                )
+                ->withPhpSets()
 ;
