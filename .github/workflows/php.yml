@@ -28,7 +28,7 @@ jobs:
         with:
           # The lowest version composer.json supports: php-cs-fixer and rector
           # must judge the code against the language level users actually get.
-          php-version: '8.3'
+          php-version: '8.4'
           extensions: mbstring, curl, zip, json
           coverage: none
 
@@ -39,8 +39,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/composer/files
-          key: composer-8.3-${{ hashFiles('composer.lock') }}
-          restore-keys: composer-8.3-
+          key: composer-8.4-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-8.4-
 
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
@@ -55,14 +55,37 @@ jobs:
         run: vendor/bin/rector process --dry-run --no-progress-bar
 
   test:
-    name: Tests on PHP ${{ matrix.php }}
+    name: Tests on PHP ${{ matrix.php }}${{ matrix.experimental && ' (experimental)' || '' }}
     runs-on: ubuntu-latest
+    # A nightly PHP build may break for reasons unrelated to this library:
+    # report it, but do not fail the workflow.
+    continue-on-error: ${{ matrix.experimental }}
+
+    # Sandbox credentials for the integration suite. Declared at job level so
+    # the step's `if:` can see them (a step's own env is not yet available when
+    # its `if:` is evaluated, and `secrets` cannot be used in `if:` directly).
+    # An unset secret becomes an empty string, e.g. on pull requests from forks.
+    env:
+      AMILON_AUTH_DOMAIN: ${{ secrets.AMILON_AUTH_DOMAIN }}
+      AMILON_WEB_DOMAIN: ${{ secrets.AMILON_WEB_DOMAIN }}
+      AMILON_WEB_DOMAIN_V2: ${{ secrets.AMILON_WEB_DOMAIN_V2 }}
+      AMILON_CONTRACT_ID: ${{ secrets.AMILON_CONTRACT_ID }}
+      AMILON_CLIENT_ID: ${{ secrets.AMILON_CLIENT_ID }}
+      AMILON_CLIENT_SECRET: ${{ secrets.AMILON_CLIENT_SECRET }}
+      AMILON_USERNAME: ${{ secrets.AMILON_USERNAME }}
+      AMILON_PASSWORD: ${{ secrets.AMILON_PASSWORD }}
 
     strategy:
       fail-fast: false
       matrix:
-        # composer.json requires ^8.3: both supported versions must stay green.
-        php: ['8.3', '8.4']
+        # composer.json requires PHP 8.4+: every released version must stay green.
+        php: ['8.4', '8.5']
+        experimental: [false]
+        include:
+          # PHP 8.6 is still in development: setup-php installs a nightly
+          # build from php-src master.
+          - php: '8.6'
+            experimental: true
 
     steps:
       - name: Checkout code
@@ -96,10 +119,6 @@ jobs:
       # matching env var and --group opt-in.
       - name: Run the integration suite against the Amilon sandbox
         if: ${{ env.AMILON_CLIENT_ID != '' }}
-        env:
-          AMILON_BASE_URI: ${{ secrets.AMILON_BASE_URI }}
-          AMILON_CLIENT_ID: ${{ secrets.AMILON_CLIENT_ID }}
-          AMILON_CLIENT_SECRET: ${{ secrets.AMILON_CLIENT_SECRET }}
         run: vendor/bin/phpunit --testsuite integration --fail-on-skipped --exclude-group opt-in
 
       - name: Coverage report

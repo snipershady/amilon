@@ -38,9 +38,6 @@ return RectorConfig::configure()
                     phpunitCodeQuality: true,
                     phpunitNarrowAsserts: true,
                     phpunitMockToStub: true,
-                    doctrineCodeQuality: true,
-                    symfonyCodeQuality: true,
-                    symfonyConfigs: true,
                     rectorPreset: true,
                 )
                 ->withImportNames(importShortClasses: false, removeUnusedImports: true)
