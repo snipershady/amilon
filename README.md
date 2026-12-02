@@ -25,9 +25,9 @@ public surface is stable; more operations will be added the same way.
 
 ## Requirements
 
-- **PHP 8.3+** (CI runs 8.3 and 8.4)
-- [`symfony/http-client`](https://symfony.com/doc/current/http_client.html) `^7.4` — transport for the HTTP calls
-- [`symfony/dotenv`](https://symfony.com/doc/current/components/dotenv.html) `^7.1` — load credentials from `.env` files
+- **PHP 8.4+** (CI runs 8.4 and 8.5; 8.6 runs as a non-blocking nightly build)
+- [`symfony/http-client`](https://symfony.com/doc/current/http_client.html) `^8.2` — transport for the HTTP calls
+- [`symfony/dotenv`](https://symfony.com/doc/current/components/dotenv.html) `^8.2` — load credentials from `.env` files
 - [`snipershady/typeidentifier`](https://packagist.org/packages/snipershady/typeidentifier) `^2.0` — typed reads of the decoded API responses
 
 ## Installation
@@ -903,7 +903,7 @@ following green:
 | [PHPUnit](https://phpunit.de/) | `failOnWarning` / `failOnRisky` / `failOnNotice` / `failOnDeprecation` | `composer test` |
 | [PHPStan](https://phpstan.org/) | `level: max`, strict-rules, bleeding edge, zero suppressions in `src/` | `composer phpstan` |
 | [PHP-CS-Fixer](https://cs.symfony.com/) | `@Symfony` + `@Symfony:risky` + strict-types rules | `composer cs-check` |
-| [Rector](https://getrector.com/) | dead code, code quality, coding style, type declarations, privatization, naming, early return, PHPUnit sets — PHP 8.3 target | `composer rector-dry` |
+| [Rector](https://getrector.com/) | dead code, code quality, coding style, type declarations, privatization, named arguments, PHPUnit sets, Rector preset — PHP target read from `composer.json` (8.4) | `composer rector-dry` |
 
 | Script | Description |
 | --- | --- |
@@ -925,6 +925,20 @@ following green:
   ```bash
   AMILON_RUN_ORDER_TESTS=1 vendor/bin/phpunit --testsuite integration --group opt-in
   ```
+
+### Continuous integration
+
+The GitHub Actions workflow runs the quality tools on PHP 8.4 and the unit suite
+on PHP 8.4 and 8.5. PHP 8.6 is a nightly build in the matrix: it runs on every
+push but its failures do not turn the build red.
+
+The integration suite runs in CI only when the sandbox credentials are set as
+repository secrets (Settings → Secrets and variables → Actions):
+`AMILON_AUTH_DOMAIN`, `AMILON_WEB_DOMAIN`, `AMILON_WEB_DOMAIN_V2`,
+`AMILON_CONTRACT_ID`, `AMILON_CLIENT_ID`, `AMILON_CLIENT_SECRET`,
+`AMILON_USERNAME` and `AMILON_PASSWORD`. Without `AMILON_CLIENT_ID` the step is
+skipped (pull requests from forks never receive secrets); with it, the step runs
+with `--fail-on-skipped`, so all eight must be configured.
 
 ## License
 
